@@ -3904,6 +3904,41 @@ public enum L10n {
     }
   }
 
+  public enum LiveCall {
+    /// Answer
+    public static var answer: String { return L10n.tr("Localizable", "live_call.answer") }
+    /// Home Assistant
+    public static var callerName: String { return L10n.tr("Localizable", "live_call.caller_name") }
+    /// Decline
+    public static var decline: String { return L10n.tr("Localizable", "live_call.decline") }
+    /// Hang up
+    public static var hangUp: String { return L10n.tr("Localizable", "live_call.hang_up") }
+    public enum Error {
+      /// Could not start the audio of the call.
+      public static var audio: String { return L10n.tr("Localizable", "live_call.error.audio") }
+      /// The call needs access to the microphone.
+      public static var microphone: String { return L10n.tr("Localizable", "live_call.error.microphone") }
+      /// No connection to the server.
+      public static var noConnection: String { return L10n.tr("Localizable", "live_call.error.no_connection") }
+      /// The call failed.
+      public static var runFailed: String { return L10n.tr("Localizable", "live_call.error.run_failed") }
+    }
+    public enum State {
+      /// Connecting…
+      public static var connecting: String { return L10n.tr("Localizable", "live_call.state.connecting") }
+      /// Connection lost
+      public static var connectionLost: String { return L10n.tr("Localizable", "live_call.state.connection_lost") }
+      /// Call declined
+      public static var declined: String { return L10n.tr("Localizable", "live_call.state.declined") }
+      /// Call ended
+      public static var ended: String { return L10n.tr("Localizable", "live_call.state.ended") }
+      /// In call
+      public static var inCall: String { return L10n.tr("Localizable", "live_call.state.in_call") }
+      /// Incoming call
+      public static var incoming: String { return L10n.tr("Localizable", "live_call.state.incoming") }
+    }
+  }
+
   public enum LocalPush {
     public enum StateNotification {
       public enum Connected {
@@ -6806,6 +6841,24 @@ public enum L10n {
       public enum ExportLogFiles {
         /// Export log files
         public static var title: String { return L10n.tr("Localizable", "settings.developer.export_log_files.title") }
+      }
+      public enum LiveCall {
+        /// Could not get the pipelines of this server.
+        public static var failed: String { return L10n.tr("Localizable", "settings.developer.live_call.failed") }
+        /// No pipeline of this server supports live calls.
+        public static var noPipelines: String { return L10n.tr("Localizable", "settings.developer.live_call.no_pipelines") }
+        /// This server does not support live calls.
+        public static var notSupported: String { return L10n.tr("Localizable", "settings.developer.live_call.not_supported") }
+        /// Hello, this is your home. You left the garage door open. Do you want me to close it?
+        public static var startMessage: String { return L10n.tr("Localizable", "settings.developer.live_call.start_message") }
+        /// Start call
+        public static var title: String { return L10n.tr("Localizable", "settings.developer.live_call.title") }
+        /// Use the system call screen
+        public static var useSystemCallUi: String { return L10n.tr("Localizable", "settings.developer.live_call.use_system_call_ui") }
+        public enum Picker {
+          /// Choose a pipeline
+          public static var title: String { return L10n.tr("Localizable", "settings.developer.live_call.picker.title") }
+        }
       }
       public enum MapNotification {
         /// Show map notification content extension

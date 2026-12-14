@@ -5,15 +5,19 @@ import HAKit
 public struct PipelineResponse: HADataDecodable {
     public let preferredPipeline: String
     public let pipelines: [Pipeline]
+    /// IDs of the pipelines that support a live run. Nil when the server does not know live runs.
+    public let livePipelines: [String]?
 
     public init(data: HAData) throws {
         self.preferredPipeline = try data.decode("preferred_pipeline")
         self.pipelines = try data.decode("pipelines")
+        self.livePipelines = try? data.decode("live_pipelines")
     }
 
-    public init(preferredPipeline: String, pipelines: [Pipeline]) {
+    public init(preferredPipeline: String, pipelines: [Pipeline], livePipelines: [String]? = nil) {
         self.preferredPipeline = preferredPipeline
         self.pipelines = pipelines
+        self.livePipelines = livePipelines
     }
 }
 
@@ -63,12 +67,19 @@ public struct AssistResponse: HADataDecodable {
         /// Sent in an `intent-progress` event once the server starts speaking the response while the
         /// agent is still writing it, so its audio can be played before the run ends.
         public let ttsStartStreaming: Bool
+        /// Set in `run-start`: the run is a live run, in which the agent hears and speaks all the time.
+        public let live: Bool
+        /// Set in the `run-end` of a live run: why the run ended.
+        public let reason: AssistRunEndReason?
 
         public init(data: HAData) throws {
             self.pipeline = try? data.decode("data")
             self.language = try? data.decode("language")
             self.intentOutput = try? data.decode("intent_output")
-            self.chatLogDelta = try? data.decode("chat_log_delta")
+            // An `intent-progress` event names it `chat_log_delta`, a `chat-log-delta` event `delta`.
+            self.chatLogDelta = (try? data.decode("chat_log_delta")) ?? (try? data.decode("delta"))
+            self.live = (try? data.decode("live")) ?? false
+            self.reason = (try? data.decode("reason") as String).map { AssistRunEndReason(rawValue: $0) ?? .unknown }
             self.ttsStartStreaming = (try? data.decode("tts_start_streaming")) ?? false
             self.runnerData = try? data.decode("runner_data")
             self.sttOutput = try? data.decode("stt_output")
@@ -88,6 +99,7 @@ public struct AssistResponse: HADataDecodable {
 
             public enum Role: String {
                 case assistant
+                case user
                 case toolResult = "tool_result"
                 case unknown
             }
@@ -105,10 +117,12 @@ public struct AssistResponse: HADataDecodable {
             /// Set in `run-start` only: whether the server can speak the response while it is still
             /// being written, instead of only once the whole text is known.
             public let streamResponse: Bool
+            public let mimeType: String?
             public init(data: HAData) throws {
                 // Even though API name it 'url' it is just the path without the base url
                 self.urlPath = try? data.decode("url")
                 self.streamResponse = (try? data.decode("stream_response")) ?? false
+                self.mimeType = try? data.decode("mime_type")
             }
         }
 
@@ -178,6 +192,7 @@ public enum AssistEvent: String, Codable {
     case ttsStart = "tts-start"
     case ttsEnd = "tts-end"
     case intentProgress = "intent-progress"
+    case chatLogDelta = "chat-log-delta"
     case error = "error"
     case unknown
 

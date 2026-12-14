@@ -446,6 +446,16 @@ struct DebugView: View {
 
             carPlayDebugSection
 
+            NavigationLink {
+                LiveCallPipelinePickerView()
+            } label: {
+                linkContent(
+                    image: .init(systemSymbol: .phoneArrowDownLeft),
+                    title: L10n.Settings.Developer.LiveCall.title
+                )
+            }
+            .accessibilityIdentifier(AccessibilityIdentifier.debugLiveCallStart.rawValue)
+
             Button {
                 Task { @MainActor in
                     if let syncError = await HomeAssistantAPI.SyncWatchContext() {

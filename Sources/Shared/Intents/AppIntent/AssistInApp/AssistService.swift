@@ -30,20 +30,29 @@ public protocol AssistServiceDelegate: AnyObject {
     /// `didReceiveTtsMediaUrl` arrives as soon as the server starts speaking the response, before
     /// the agent has finished writing it, instead of once `tts-end` arrives.
     var playsStreamedResponseAudio: Bool { get }
+    /// A part of the chat log of a live run. A delta with a role starts a new message, a delta without
+    /// one continues the last message.
+    func didReceiveChatLogDelta(_ delta: AssistResponse.AssistData.ChatLogDelta)
+    /// The run ended. A live run says why.
+    func didEndRun(reason: AssistRunEndReason?)
 }
 
 public extension AssistServiceDelegate {
     func didStartStreamResponseMessage() {}
     var playsStreamedResponseAudio: Bool { false }
+    func didReceiveChatLogDelta(_ delta: AssistResponse.AssistData.ChatLogDelta) {}
+    func didEndRun(reason: AssistRunEndReason?) {}
 }
 
 public enum AssistSource: Equatable {
     case text(input: String, pipelineId: String?, expectTTS: Bool)
     case audio(pipelineId: String?, audioSampleRate: Double, tts: Bool)
+    /// A live run: the agent hears the user and speaks all the time, and says `startMessage` first.
+    case live(pipelineId: String?, audioSampleRate: Double, startMessage: String?)
 
     public var pipelineId: String? {
         switch self {
-        case let .text(_, pipelineId, _), let .audio(pipelineId, _, _):
+        case let .text(_, pipelineId, _), let .audio(pipelineId, _, _), let .live(pipelineId, _, _):
             return pipelineId
         }
     }
@@ -54,6 +63,8 @@ public enum AssistSource: Equatable {
             return lhsInput == rhsInput && lhsPipelineId == rhsPipelineId && lhsExpectTTS == rhsExpectTTS
         case let (.audio(lhsPipelineId, lhsSampleRate, lhsTTS), .audio(rhsPipelineId, rhsSampleRate, rhsTTS)):
             return lhsPipelineId == rhsPipelineId && lhsSampleRate == rhsSampleRate && lhsTTS == rhsTTS
+        case let (.live(lhsPipelineId, lhsSampleRate, lhsMessage), .live(rhsPipelineId, rhsSampleRate, rhsMessage)):
+            return lhsPipelineId == rhsPipelineId && lhsSampleRate == rhsSampleRate && lhsMessage == rhsMessage
         default:
             return false
         }
@@ -77,6 +88,9 @@ public final class AssistService: AssistServiceProtocol {
     private var streamedResponseAudioPath: String?
     /// Whether the delegate already got the streamed response audio, so `tts-end` does not play it again.
     private var deliveredStreamedResponseAudio = false
+    /// Whether the server accepted the live run in progress. HAKit sends a subscription again after a
+    /// reconnect, and a second live run would be a second call.
+    private var liveRunInitiated = false
 
     /// Conversation Id that is provided after first interation if available, this keeps context
     private var conversationId: String?
@@ -111,6 +125,11 @@ public final class AssistService: AssistServiceProtocol {
         runGeneration += 1
         let generation = runGeneration
         let pipelineId = source.pipelineId
+        if case .live = source {
+            // The agent of a live run hears and speaks itself, so the pipeline needs no speech engines.
+            start(source, pipeline: nil)
+            return
+        }
         let cached = cachedPipeline(id: pipelineId)
 
         // The cache can predate an engine added on the server since, and the watch and CarPlay start
@@ -138,6 +157,8 @@ public final class AssistService: AssistServiceProtocol {
             return AssistRunStages(pipeline: pipeline, listening: nil, speaking: expectTTS ? .server : nil)
         case let .audio(_, _, tts):
             return AssistRunStages(pipeline: pipeline, listening: .server, speaking: tts ? .server : nil)
+        case .live:
+            return AssistRunStages(pipeline: nil, listening: .server, speaking: .server)
         }
     }
 
@@ -155,6 +176,8 @@ public final class AssistService: AssistServiceProtocol {
                 audioSampleRate: audioSampleRate,
                 tts: stages.endsWithTextToSpeech
             )
+        case let .live(pipelineId, audioSampleRate, startMessage):
+            assistLive(pipelineId: pipelineId, audioSampleRate: audioSampleRate, startMessage: startMessage)
         }
     }
 
@@ -212,6 +235,7 @@ public final class AssistService: AssistServiceProtocol {
     private func resetStreamedResponseAudio() {
         streamedResponseAudioPath = nil
         deliveredStreamedResponseAudio = false
+        liveRunInitiated = false
     }
 
     private func cachedPipeline(id pipelineId: String?) -> Pipeline? {
@@ -269,6 +293,51 @@ public final class AssistService: AssistServiceProtocol {
                 handleAssistEvent(data: data, cancellable: cancellable)
             }
         )
+    }
+
+    private func assistLive(pipelineId: String?, audioSampleRate: Double, startMessage: String?) {
+        lastPipelineIdUsed = pipelineId
+        let generation = beginRun()
+        cancellable = Current.api(for: server)?.connection.subscribe(
+            to: AssistRequests.assistLiveTypedSubscription(
+                pipelineId: pipelineId,
+                audioSampleRate: audioSampleRate,
+                startMessage: startMessage,
+                hassDeviceId: server.info.hassDeviceId
+            ),
+            initiated: { [weak self] result in
+                guard let self, generation == runGeneration else { return }
+                if case .success = result {
+                    guard !liveRunInitiated else {
+                        endLiveRunAfterReconnect()
+                        return
+                    }
+                    liveRunInitiated = true
+                }
+                handleSubscriptionInitiated(result)
+            },
+            handler: { [weak self] cancellable, data in
+                guard let self, generation == runGeneration else {
+                    cancellable.cancel()
+                    return
+                }
+                self.cancellable = cancellable
+                handleAssistEvent(data: data, cancellable: cancellable)
+            }
+        )
+        if cancellable == nil {
+            Current.Log.error("Failed to start live Assist run: no API available for server")
+            delegate?.didReceiveError(code: "pipeline_run_failed", message: L10n.LiveCall.Error.noConnection)
+        }
+    }
+
+    /// The connection dropped during a live run and HAKit started the run again. The first run is
+    /// gone, so the second one is cancelled and the delegate hears that the run ended.
+    private func endLiveRunAfterReconnect() {
+        Current.Log.error("Live Assist run was started again after a reconnect, ending it")
+        cancelRun()
+        delegate?.didReceiveEvent(.runEnd)
+        delegate?.didEndRun(reason: .error)
     }
 
     private func assistWithText(input: String, pipelineId: String?, expectTTS: Bool) {
@@ -332,7 +401,7 @@ public final class AssistService: AssistServiceProtocol {
         case .runStart:
             runStart(data: data.data)
         case .runEnd:
-            runEnd(cancellable: cancellable)
+            runEnd(reason: data.data?.reason, cancellable: cancellable)
         case .sttEnd:
             sttEnd(content: data.data?.sttOutput?.text)
         case .intentEnd:
@@ -345,6 +414,10 @@ public final class AssistService: AssistServiceProtocol {
             ttsEnd(mediaUrlPath: data.data?.ttsOutput?.urlPath)
         case .intentProgress:
             intentProgress(data: data.data)
+        case .chatLogDelta:
+            if let delta = data.data?.chatLogDelta {
+                delegate?.didReceiveChatLogDelta(delta)
+            }
         case .error:
             assistError(data: data, cancellable: cancellable)
         case .wakeWordStart, .wakeWordEnd, .sttStart, .sttVadStart, .sttVadEnd, .intentStart, .ttsStart:
@@ -366,7 +439,9 @@ extension AssistService {
         // Servers that can speak the response while the agent writes it announce where that audio
         // streams from up front. Playback still waits for `tts_start_streaming`: before then there
         // is no audio to play, and a voice run is still recording.
-        if delegate?.playsStreamedResponseAudio == true, let ttsOutput = data?.ttsOutput, ttsOutput.streamResponse {
+        let isLive = data?.live == true
+        if !isLive, delegate?.playsStreamedResponseAudio == true, let ttsOutput = data?.ttsOutput,
+           ttsOutput.streamResponse {
             streamedResponseAudioPath = ttsOutput.urlPath
         }
         guard let sttBinaryHandlerId = data?.runnerData?.sttBinaryHandlerId else {
@@ -377,11 +452,17 @@ extension AssistService {
         Current.Log.info("sttBinaryHandlerId: \(sttBinaryHandlerId)")
         self.sttBinaryHandlerId = UInt8(sttBinaryHandlerId)
         delegate?.didReceiveGreenLightForAudioInput()
+        // The audio of a live run is one stream that lasts for the whole run and has one consumer.
+        if isLive, let path = data?.ttsOutput?.urlPath {
+            deliveredStreamedResponseAudio = true
+            deliverTtsMediaUrl(path: path)
+        }
     }
 
-    private func runEnd(cancellable: HACancellable) {
+    private func runEnd(reason: AssistRunEndReason?, cancellable: HACancellable) {
         sttBinaryHandlerId = nil
         cancellable.cancel()
+        delegate?.didEndRun(reason: reason)
     }
 
     private func sttEnd(content: String?) {

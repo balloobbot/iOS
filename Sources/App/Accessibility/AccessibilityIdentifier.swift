@@ -41,4 +41,10 @@ enum AccessibilityIdentifier: String {
     case settingsAddServer = "settings.servers.add"
     case connectionSettingsRegisterAsNewDevice = "connectionSettings.registerAsNewDevice"
     case connectionSettingsReplaceOldDevice = "connectionSettings.replaceOldDevice"
+    case debugLiveCallStart = "debug.liveCall.start"
+    case liveCallPipelineRow = "liveCall.pipeline.row"
+    case liveCallState = "liveCall.state"
+    case liveCallAnswer = "liveCall.answer"
+    case liveCallDecline = "liveCall.decline"
+    case liveCallHangUp = "liveCall.hangUp"
 }

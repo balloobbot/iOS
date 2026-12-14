@@ -57,6 +57,34 @@ public enum AssistRequests {
         return .init(request: .init(type: .webSocket(runCommand), data: data))
     }
 
+    /// A live run: the conversation agent of the pipeline hears the user and speaks all the time.
+    /// - Parameter startMessage: What the agent says first, or nil to let the user speak first.
+    public static func assistLiveTypedSubscription(
+        pipelineId: String?,
+        audioSampleRate: Double,
+        startMessage: String?,
+        hassDeviceId: String?
+    ) -> HATypedSubscription<AssistResponse> {
+        var data: [String: Any] = [
+            "start_stage": "stt",
+            "end_stage": "tts",
+            "input": [
+                "sample_rate": audioSampleRate,
+            ],
+            "live": true,
+        ]
+        if let pipelineId, !pipelineId.isEmpty {
+            data["pipeline"] = pipelineId
+        }
+        if let startMessage {
+            data["live_start_message"] = startMessage
+        }
+        if let hassDeviceId {
+            data["device_id"] = hassDeviceId
+        }
+        return .init(request: .init(type: .webSocket(runCommand), data: data))
+    }
+
     public static var fetchPipelinesTypedRequest: HATypedRequest<PipelineResponse> {
         .init(request: HARequest(type: .webSocket("assist_pipeline/pipeline/list")))
     }
