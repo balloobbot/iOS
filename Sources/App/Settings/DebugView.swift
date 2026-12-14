@@ -151,6 +151,7 @@ struct DebugView: View {
                 })
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear)
+                .accessibilityIdentifier(AccessibilityIdentifier.debugDeveloperUnlock.rawValue)
             } else {
                 developerSection
             }

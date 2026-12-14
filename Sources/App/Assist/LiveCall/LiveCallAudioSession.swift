@@ -4,6 +4,10 @@ import AVFoundation
 /// lets the system cancel the echo of the speaker.
 enum LiveCallAudioSession {
     static func configure(_ audioSession: AVAudioSession = .sharedInstance()) throws {
+        guard LiveCallAudioEngine.usesMicrophone else {
+            try audioSession.setCategory(.playback)
+            return
+        }
         try audioSession.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
         try audioSession.setPreferredSampleRate(48000)
         try audioSession.setPreferredIOBufferDuration(0.02)

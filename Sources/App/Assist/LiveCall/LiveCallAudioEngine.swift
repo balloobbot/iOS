@@ -16,6 +16,17 @@ final class LiveCallAudioEngine: LiveCallAudioEngineProtocol {
         static let maximumPlaybackBacklog: TimeInterval = 0.5
     }
 
+    /// The Simulator takes its microphone from the Mac, and macOS asks for consent on the first use.
+    /// When nobody answers on the Mac, the audio unit aborts the app. With the launch argument
+    /// `-LiveCallWithoutMicrophone` the Simulator does not open the microphone and sends silence.
+    static let usesMicrophone: Bool = {
+        #if targetEnvironment(simulator)
+        return !ProcessInfo.processInfo.arguments.contains("-LiveCallWithoutMicrophone")
+        #else
+        return true
+        #endif
+    }()
+
     var onInput: ((Data) -> Void)?
 
     private let engine = AVAudioEngine()
@@ -24,6 +35,7 @@ final class LiveCallAudioEngine: LiveCallAudioEngineProtocol {
     /// stopped raises an exception, so a stop must not overtake a buffer that is being scheduled.
     private let queue = DispatchQueue(label: "live-call-audio-engine", qos: .userInteractive)
     private var isRunning = false
+    private var silenceTimer: DispatchSourceTimer?
     private var playbackFormat: AVAudioFormat?
 
     // Only used on the thread of the input tap.
@@ -37,8 +49,11 @@ final class LiveCallAudioEngine: LiveCallAudioEngineProtocol {
     private var queueGeneration = 0
 
     var isMuted: Bool {
-        get { engine.inputNode.isVoiceProcessingInputMuted }
-        set { engine.inputNode.isVoiceProcessingInputMuted = newValue }
+        get { Self.usesMicrophone && engine.inputNode.isVoiceProcessingInputMuted }
+        set {
+            guard Self.usesMicrophone else { return }
+            engine.inputNode.isVoiceProcessingInputMuted = newValue
+        }
     }
 
     func start() throws {
@@ -57,36 +72,64 @@ final class LiveCallAudioEngine: LiveCallAudioEngineProtocol {
 
     private func startEngine() throws {
         guard !isRunning else { return }
-        let input = engine.inputNode
-        // Voice processing on the input also turns it on for the output of the same engine.
-        try input.setVoiceProcessingEnabled(true)
+        if Self.usesMicrophone {
+            // Voice processing on the input also turns it on for the output of the same engine.
+            try engine.inputNode.setVoiceProcessingEnabled(true)
+        }
 
         engine.attach(player)
-        let inputFormat = input.outputFormat(forBus: 0)
-        Current.Log.info("Live call microphone format: \(inputFormat)")
-        input.installTap(onBus: 0, bufferSize: 960, format: inputFormat) { [weak self] buffer, _ in
-            self?.handleInput(buffer)
-        }
+        startCapture()
 
         engine.prepare()
         do {
             try engine.start()
         } catch {
-            input.removeTap(onBus: 0)
+            stopCapture()
             engine.detach(player)
             throw error
         }
         isRunning = true
     }
 
+    private func startCapture() {
+        guard Self.usesMicrophone else {
+            // An engine starts only when a node is connected to its output.
+            engine.connect(player, to: engine.mainMixerNode, format: nil)
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.schedule(deadline: .now(), repeating: .milliseconds(20), leeway: .milliseconds(1))
+            timer.setEventHandler { [weak self] in
+                self?.onInput?(Data(count: Constants.inputChunkSize))
+            }
+            timer.resume()
+            silenceTimer = timer
+            return
+        }
+        let input = engine.inputNode
+        let inputFormat = input.outputFormat(forBus: 0)
+        Current.Log.info("Live call microphone format: \(inputFormat)")
+        input.installTap(onBus: 0, bufferSize: 960, format: inputFormat) { [weak self] buffer, _ in
+            self?.handleInput(buffer)
+        }
+    }
+
+    private func stopCapture() {
+        silenceTimer?.cancel()
+        silenceTimer = nil
+        if Self.usesMicrophone {
+            engine.inputNode.removeTap(onBus: 0)
+        }
+    }
+
     private func stopEngine() {
         guard isRunning else { return }
         isRunning = false
-        engine.inputNode.removeTap(onBus: 0)
+        stopCapture()
         player.stop()
         engine.stop()
         engine.detach(player)
-        try? engine.inputNode.setVoiceProcessingEnabled(false)
+        if Self.usesMicrophone {
+            try? engine.inputNode.setVoiceProcessingEnabled(false)
+        }
         playbackFormat = nil
         dropBacklog()
     }
