@@ -215,14 +215,14 @@ struct DebugViewTests {
         let section = try await unlockDeveloperSection(driver)
 
         // Syncing the watch context without a paired watch finishes without an error.
-        await driver.tapRow(IndexPath(item: 6, section: section))
         await driver.tapRow(IndexPath(item: 7, section: section))
+        await driver.tapRow(IndexPath(item: 8, section: section))
         #expect(prefs.bool(forKey: "showTranslationKeys"))
-        await driver.tapRow(IndexPath(item: 7, section: section))
+        await driver.tapRow(IndexPath(item: 8, section: section))
         #expect(!prefs.bool(forKey: "showTranslationKeys"))
 
-        await driver.tapRow(IndexPath(item: 8, section: section))
         await driver.tapRow(IndexPath(item: 9, section: section))
+        await driver.tapRow(IndexPath(item: 10, section: section))
         let center = UNUserNotificationCenter.current()
         let sampleIDs = ["cameraContentExtension", "mapContentExtension"]
         center.removePendingNotificationRequests(withIdentifiers: sampleIDs)
@@ -235,7 +235,7 @@ struct DebugViewTests {
         #expect(Current.settingsStore.receiveDebugNotifications == receiveDebug)
 
         // Clearing tags, deleting credentials and simulating a restore each only raise a prompt.
-        for item in 10 ... 12 {
+        for item in 11 ... 13 {
             await driver.tapRow(IndexPath(item: item, section: section))
         }
     }
@@ -364,7 +364,7 @@ struct DebugViewTests {
             let driver = await SwiftUIScreenDriver.show(DebugView())
             defer { driver.close() }
             let section = try await unlockDeveloperSection(driver)
-            await driver.tapRow(IndexPath(item: 10, section: section))
+            await driver.tapRow(IndexPath(item: 11, section: section))
             try await #require(driver.waitUntil { driver.alert != nil })
             await driver.tapAlertButton(L10n.Settings.Debugging.ClearAllowedTags.clearButton)
 
@@ -379,7 +379,7 @@ struct DebugViewTests {
         defer { driver.close() }
         let section = try await unlockDeveloperSection(driver)
 
-        await driver.tapRow(IndexPath(item: 11, section: section))
+        await driver.tapRow(IndexPath(item: 12, section: section))
         try await #require(driver.waitUntil { driver.alert?.textFields?.isEmpty == false })
         driver.alert?.textFields?.first?.text = "not-a-date"
         driver.alert?.textFields?.first?.sendActions(for: .editingChanged)
@@ -401,7 +401,7 @@ struct DebugViewTests {
         await driver.tapAlertButton(L10n.okLabel)
         #expect(driver.alert == nil)
 
-        await driver.tapRow(IndexPath(item: 11, section: section))
+        await driver.tapRow(IndexPath(item: 12, section: section))
         try await #require(driver.waitUntil { driver.alert?.textFields?.isEmpty == false })
         await driver.tapAlertButton(L10n.cancelLabel)
         await driver.settle()
