@@ -1,3 +1,4 @@
+import Foundation
 import HAKit
 @testable import Shared
 import Testing
@@ -12,35 +13,11 @@ struct AssistLiveRunModelTests {
         ]))
     }
 
-    @Test func pipelineListNamesThePipelinesThatSupportALiveRun() throws {
-        let response = try PipelineResponse(data: .dictionary([
-            "pipelines": [
-                ["id": "01m9kbd1rbg7ypg0xa81hfccjq", "name": "Home Assistant"],
-                ["id": "conversation.google_ai_live", "name": "Google AI Live"],
-            ],
-            "live_pipelines": ["conversation.google_ai_live"],
-            "preferred_pipeline": "01m9kbd1rbg7ypg0xa81hfccjq",
-        ]))
-
-        #expect(response.livePipelines == ["conversation.google_ai_live"])
-        #expect(response.pipelines.count == 2)
-    }
-
-    @Test func pipelineListOfAServerWithoutLiveRunsHasNoLivePipelines() throws {
-        let response = try PipelineResponse(data: .dictionary([
-            "pipelines": [["id": "01m9kbd1rbg7ypg0xa81hfccjq", "name": "Home Assistant"]],
-            "preferred_pipeline": "01m9kbd1rbg7ypg0xa81hfccjq",
-        ]))
-
-        #expect(response.livePipelines == nil)
-    }
-
     @Test func runStartOfALiveRunHasTheHandlerAndTheAudioStream() throws {
         let response = try response(type: "run-start", data: [
-            "pipeline": "conversation.google_ai_live",
-            "language": "en",
+            "entity_id": "live_conversation.google_ai_live",
             "conversation_id": "01M9RSH34T49JBX54R2K6RBKB8",
-            "runner_data": ["stt_binary_handler_id": 1, "timeout": 300],
+            "runner_data": ["stt_binary_handler_id": 1, "timeout": NSNull()],
             "live": true,
             "tts_output": [
                 "token": "token.wav",
@@ -86,6 +63,7 @@ struct AssistLiveRunModelTests {
     @Test(arguments: [
         ("hang_up", AssistRunEndReason.hangUp),
         ("closed", .closed),
+        ("silence", .silence),
         ("error", .error),
         ("a_new_reason", .unknown),
     ])
@@ -106,33 +84,31 @@ struct AssistLiveRunModelTests {
         #expect(response.data?.reason == nil)
     }
 
-    @Test func liveRunCommandAsksForALiveRunWithTheStartMessage() throws {
+    @Test func liveRunCommandNamesTheEntityAndTheStartMessage() throws {
         let request = AssistRequests.assistLiveTypedSubscription(
-            pipelineId: "conversation.google_ai_live",
+            entityId: "live_conversation.google_ai_live",
             audioSampleRate: 16000,
             startMessage: "Hello, this is your home.",
             hassDeviceId: nil
         ).request
 
-        #expect(request.type == .webSocket("assist_pipeline/run"))
-        #expect(request.data["live"] as? Bool == true)
-        #expect(request.data["live_start_message"] as? String == "Hello, this is your home.")
-        #expect(request.data["pipeline"] as? String == "conversation.google_ai_live")
-        #expect(request.data["start_stage"] as? String == "stt")
-        #expect(request.data["end_stage"] as? String == "tts")
+        #expect(request.type == .webSocket("assist_pipeline/live_session/run"))
+        #expect(request.data["entity_id"] as? String == "live_conversation.google_ai_live")
+        #expect(request.data["start_message"] as? String == "Hello, this is your home.")
         #expect((request.data["input"] as? [String: Any])?["sample_rate"] as? Double == 16000)
-        #expect(request.data["device_id"] == nil)
+        // The server rejects a command with a key that it does not know.
+        #expect(Set(request.data.keys) == ["entity_id", "input", "start_message"])
     }
 
     @Test func liveRunCommandWithoutAStartMessageLeavesItOut() {
         let request = AssistRequests.assistLiveTypedSubscription(
-            pipelineId: "conversation.live_echo",
+            entityId: "live_conversation.live_echo",
             audioSampleRate: 16000,
             startMessage: nil,
             hassDeviceId: "device"
         ).request
 
-        #expect(request.data["live_start_message"] == nil)
+        #expect(request.data["start_message"] == nil)
         #expect(request.data["device_id"] as? String == "device")
     }
 }

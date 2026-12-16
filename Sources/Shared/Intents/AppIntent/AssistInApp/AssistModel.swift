@@ -5,19 +5,15 @@ import HAKit
 public struct PipelineResponse: HADataDecodable {
     public let preferredPipeline: String
     public let pipelines: [Pipeline]
-    /// IDs of the pipelines that support a live run. Nil when the server does not know live runs.
-    public let livePipelines: [String]?
 
     public init(data: HAData) throws {
         self.preferredPipeline = try data.decode("preferred_pipeline")
         self.pipelines = try data.decode("pipelines")
-        self.livePipelines = try? data.decode("live_pipelines")
     }
 
-    public init(preferredPipeline: String, pipelines: [Pipeline], livePipelines: [String]? = nil) {
+    public init(preferredPipeline: String, pipelines: [Pipeline]) {
         self.preferredPipeline = preferredPipeline
         self.pipelines = pipelines
-        self.livePipelines = livePipelines
     }
 }
 
@@ -67,7 +63,8 @@ public struct AssistResponse: HADataDecodable {
         /// Sent in an `intent-progress` event once the server starts speaking the response while the
         /// agent is still writing it, so its audio can be played before the run ends.
         public let ttsStartStreaming: Bool
-        /// Set in `run-start`: the run is a live run, in which the agent hears and speaks all the time.
+        /// Set in `run-start`: the run is a live run, in which the live conversation entity hears and
+        /// speaks all the time.
         public let live: Bool
         /// Set in the `run-end` of a live run: why the run ended.
         public let reason: AssistRunEndReason?

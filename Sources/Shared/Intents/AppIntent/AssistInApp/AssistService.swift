@@ -47,13 +47,16 @@ public extension AssistServiceDelegate {
 public enum AssistSource: Equatable {
     case text(input: String, pipelineId: String?, expectTTS: Bool)
     case audio(pipelineId: String?, audioSampleRate: Double, tts: Bool)
-    /// A live run: the agent hears the user and speaks all the time, and says `startMessage` first.
-    case live(pipelineId: String?, audioSampleRate: Double, startMessage: String?)
+    /// A live run: the live conversation entity hears the user and speaks all the time, and says
+    /// `startMessage` first.
+    case live(entityId: String, audioSampleRate: Double, startMessage: String?)
 
     public var pipelineId: String? {
         switch self {
-        case let .text(_, pipelineId, _), let .audio(pipelineId, _, _), let .live(pipelineId, _, _):
+        case let .text(_, pipelineId, _), let .audio(pipelineId, _, _):
             return pipelineId
+        case .live:
+            return nil
         }
     }
 
@@ -63,8 +66,8 @@ public enum AssistSource: Equatable {
             return lhsInput == rhsInput && lhsPipelineId == rhsPipelineId && lhsExpectTTS == rhsExpectTTS
         case let (.audio(lhsPipelineId, lhsSampleRate, lhsTTS), .audio(rhsPipelineId, rhsSampleRate, rhsTTS)):
             return lhsPipelineId == rhsPipelineId && lhsSampleRate == rhsSampleRate && lhsTTS == rhsTTS
-        case let (.live(lhsPipelineId, lhsSampleRate, lhsMessage), .live(rhsPipelineId, rhsSampleRate, rhsMessage)):
-            return lhsPipelineId == rhsPipelineId && lhsSampleRate == rhsSampleRate && lhsMessage == rhsMessage
+        case let (.live(lhsEntityId, lhsSampleRate, lhsMessage), .live(rhsEntityId, rhsSampleRate, rhsMessage)):
+            return lhsEntityId == rhsEntityId && lhsSampleRate == rhsSampleRate && lhsMessage == rhsMessage
         default:
             return false
         }
@@ -126,7 +129,7 @@ public final class AssistService: AssistServiceProtocol {
         let generation = runGeneration
         let pipelineId = source.pipelineId
         if case .live = source {
-            // The agent of a live run hears and speaks itself, so the pipeline needs no speech engines.
+            // A live run has no pipeline, so there are no speech engines to check.
             start(source, pipeline: nil)
             return
         }
@@ -176,8 +179,8 @@ public final class AssistService: AssistServiceProtocol {
                 audioSampleRate: audioSampleRate,
                 tts: stages.endsWithTextToSpeech
             )
-        case let .live(pipelineId, audioSampleRate, startMessage):
-            assistLive(pipelineId: pipelineId, audioSampleRate: audioSampleRate, startMessage: startMessage)
+        case let .live(entityId, audioSampleRate, startMessage):
+            assistLive(entityId: entityId, audioSampleRate: audioSampleRate, startMessage: startMessage)
         }
     }
 
@@ -295,12 +298,11 @@ public final class AssistService: AssistServiceProtocol {
         )
     }
 
-    private func assistLive(pipelineId: String?, audioSampleRate: Double, startMessage: String?) {
-        lastPipelineIdUsed = pipelineId
+    private func assistLive(entityId: String, audioSampleRate: Double, startMessage: String?) {
         let generation = beginRun()
         cancellable = Current.api(for: server)?.connection.subscribe(
             to: AssistRequests.assistLiveTypedSubscription(
-                pipelineId: pipelineId,
+                entityId: entityId,
                 audioSampleRate: audioSampleRate,
                 startMessage: startMessage,
                 hassDeviceId: server.info.hassDeviceId

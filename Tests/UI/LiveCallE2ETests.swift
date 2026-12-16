@@ -1,14 +1,15 @@
 import XCTest
 
-/// Drives a live call from the debug screen against a Home Assistant that has a live pipeline.
+/// Drives a live call from the debug screen against a Home Assistant that has a live conversation
+/// entity.
 ///
 /// The Simulator cannot show a CallKit call, so the app shows its own incoming call screen here.
-/// `E2E_LIVE_CALL_PIPELINE` names the pipeline to call, and `E2E_LIVE_CALL_SECONDS` how long the call
+/// `E2E_LIVE_CALL_ENTITY` names the entity to call, and `E2E_LIVE_CALL_SECONDS` how long the call
 /// stays up before the test hangs up. The call sends silence, because the microphone of the Simulator
 /// needs a person who gives consent on the Mac. `E2E_LIVE_CALL_MICROPHONE=1` uses the microphone.
 final class LiveCallE2ETests: XCTestCase {
     private enum Call {
-        static let pipeline = ProcessInfo.processInfo.environment["E2E_LIVE_CALL_PIPELINE"] ?? ""
+        static let entity = ProcessInfo.processInfo.environment["E2E_LIVE_CALL_ENTITY"] ?? ""
         static let settingsURL = URL(string: "homeassistant-dev://settings")!
         static let usesMicrophone = ProcessInfo.processInfo.environment["E2E_LIVE_CALL_MICROPHONE"] == "1"
         static let seconds = TimeInterval(ProcessInfo.processInfo.environment["E2E_LIVE_CALL_SECONDS"] ?? "") ?? 15
@@ -65,12 +66,12 @@ final class LiveCallE2ETests: XCTestCase {
         }
         openNativeSettings()
         openLiveCallPicker()
-        attachScreenshot("1-pipelines")
+        attachScreenshot("1-entities")
 
-        let row = Call.pipeline.isEmpty
-            ? app.buttons.matching(identifierPrefix: .liveCallPipelineRow).firstMatch
-            : app.buttons["\(AccessibilityIdentifier.liveCallPipelineRow.rawValue).\(Call.pipeline)"]
-        flow.tap(row, timeout: E2EFlow.Timeout.screen, "live pipeline row")
+        let row = Call.entity.isEmpty
+            ? app.buttons.matching(identifierPrefix: .liveCallEntityRow).firstMatch
+            : app.buttons["\(AccessibilityIdentifier.liveCallEntityRow.rawValue).\(Call.entity)"]
+        flow.tap(row, timeout: E2EFlow.Timeout.screen, "live conversation entity row")
 
         // The first call asks for the microphone, over the incoming call screen.
         let answer = app.buttons[.liveCallAnswer]

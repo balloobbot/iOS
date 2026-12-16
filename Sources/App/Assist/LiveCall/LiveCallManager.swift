@@ -47,8 +47,8 @@ final class LiveCallManager: ObservableObject {
     }
 
     /// Shows an incoming call from Home Assistant. This is the one entry point of a call: the debug
-    /// screen calls it, and a PushKit handler can call it with the pipeline and the start message of
-    /// its payload.
+    /// screen calls it, and a PushKit handler can call it with the live conversation entity and the
+    /// start message of its payload.
     /// - Parameter usesSystemCallUI: Whether CallKit shows the call. A call from a push must use it.
     func reportIncomingCall(
         _ request: LiveCallRequest,

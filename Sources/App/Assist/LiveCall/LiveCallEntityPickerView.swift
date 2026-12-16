@@ -1,56 +1,55 @@
 import AVFoundation
+import HAKit
 import SFSafeSymbols
 import Shared
 import SwiftUI
 
-/// The debug entry of a live call. It lists the pipelines of each server that support a live run, and
-/// starts an incoming call for the one the user picks.
-struct LiveCallPipelinePickerView: View {
-    private enum ServerPipelines {
+/// The debug entry of a live call. It lists the live conversation entities of each server, and starts
+/// an incoming call for the one the user picks.
+struct LiveCallEntityPickerView: View {
+    private enum ServerEntities {
         case loading
         case failed
-        /// The server does not know live runs.
-        case notSupported
-        case loaded([Pipeline])
+        case loaded([HAEntity])
     }
 
-    @State private var pipelines: [String: ServerPipelines] = [:]
-    @State private var assistServices: [AssistService] = []
+    private enum Constants {
+        static let domain = "live_conversation"
+    }
+
+    @State private var entities: [String: ServerEntities] = [:]
     @State private var usesSystemCallUI = LiveCallManager.isSystemCallUIAvailable
 
     var body: some View {
         List {
             ForEach(Current.servers.all, id: \.identifier.rawValue) { server in
                 Section(server.info.name) {
-                    switch pipelines[server.identifier.rawValue] ?? .loading {
+                    switch entities[server.identifier.rawValue] ?? .loading {
                     case .loading:
                         HAProgressView()
                             .frame(maxWidth: .infinity)
                     case .failed:
                         Text(L10n.Settings.Developer.LiveCall.failed)
                             .foregroundStyle(Color(uiColor: .secondaryLabel))
-                    case .notSupported:
-                        Text(L10n.Settings.Developer.LiveCall.notSupported)
-                            .foregroundStyle(Color(uiColor: .secondaryLabel))
-                    case let .loaded(livePipelines):
-                        if livePipelines.isEmpty {
-                            Text(L10n.Settings.Developer.LiveCall.noPipelines)
+                    case let .loaded(liveEntities):
+                        if liveEntities.isEmpty {
+                            Text(L10n.Settings.Developer.LiveCall.noEntities)
                                 .foregroundStyle(Color(uiColor: .secondaryLabel))
                         }
-                        ForEach(livePipelines, id: \.id) { pipeline in
+                        ForEach(liveEntities, id: \.entityId) { entity in
                             Button {
-                                startCall(server: server, pipeline: pipeline)
+                                startCall(server: server, entityId: entity.entityId)
                             } label: {
                                 VStack(alignment: .leading, spacing: DesignSystem.Spaces.half) {
-                                    Text(pipeline.name)
+                                    Text(entity.attributes.friendlyName ?? entity.entityId)
                                         .foregroundStyle(Color(uiColor: .label))
-                                    Text(pipeline.id)
+                                    Text(entity.entityId)
                                         .font(.footnote)
                                         .foregroundStyle(Color(uiColor: .secondaryLabel))
                                 }
                             }
                             .accessibilityIdentifier(
-                                "\(AccessibilityIdentifier.liveCallPipelineRow.rawValue).\(pipeline.id)"
+                                "\(AccessibilityIdentifier.liveCallEntityRow.rawValue).\(entity.entityId)"
                             )
                         }
                     }
@@ -64,27 +63,32 @@ struct LiveCallPipelinePickerView: View {
         .navigationTitle(L10n.Settings.Developer.LiveCall.Picker.title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            fetchPipelines()
+            fetchEntities()
         }
     }
 
-    private func fetchPipelines() {
-        assistServices = Current.servers.all.map { server in
-            let service = AssistService(server: server)
-            service.fetchPipelines { response in
-                pipelines[server.identifier.rawValue] = Self.serverPipelines(from: response)
+    private func fetchEntities() {
+        for server in Current.servers.all {
+            let serverId = server.identifier.rawValue
+            guard let connection = Current.api(for: server)?.connection else {
+                entities[serverId] = .failed
+                continue
             }
-            return service
+            connection.send(HATypedRequest<[HAEntity]>.fetchStates()) { result in
+                switch result {
+                case let .success(states):
+                    entities[serverId] = .loaded(
+                        states.filter { $0.domain == Constants.domain }.sorted { $0.entityId < $1.entityId }
+                    )
+                case let .failure(error):
+                    Current.Log.error("Failed to fetch the states for the live conversation entities: \(error)")
+                    entities[serverId] = .failed
+                }
+            }
         }
     }
 
-    private static func serverPipelines(from response: PipelineResponse?) -> ServerPipelines {
-        guard let response else { return .failed }
-        guard let livePipelines = response.livePipelines else { return .notSupported }
-        return .loaded(response.pipelines.filter { livePipelines.contains($0.id) })
-    }
-
-    private func startCall(server: Server, pipeline: Pipeline) {
+    private func startCall(server: Server, entityId: String) {
         let usesSystemCallUI = usesSystemCallUI
         Task { @MainActor in
             // The system call UI cannot ask for the microphone, so ask before the call rings.
@@ -92,7 +96,7 @@ struct LiveCallPipelinePickerView: View {
             LiveCallManager.shared.reportIncomingCall(
                 LiveCallRequest(
                     server: server,
-                    pipelineId: pipeline.id,
+                    entityId: entityId,
                     startMessage: L10n.Settings.Developer.LiveCall.startMessage
                 ),
                 usesSystemCallUI: usesSystemCallUI
@@ -103,6 +107,6 @@ struct LiveCallPipelinePickerView: View {
 
 #Preview {
     NavigationView {
-        LiveCallPipelinePickerView()
+        LiveCallEntityPickerView()
     }
 }

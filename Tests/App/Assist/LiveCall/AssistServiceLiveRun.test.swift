@@ -4,9 +4,9 @@ import HAKit_Mocks
 @testable import Shared
 import XCTest
 
-/// A live run is one `assist_pipeline/run` subscription in which the agent hears and speaks all the
-/// time. The service starts it without speech engines on the pipeline, hands over the audio stream
-/// at `run-start`, and reports why the run ended.
+/// A live run is one `assist_pipeline/live_session/run` subscription in which the live conversation
+/// entity hears and speaks all the time. The service starts it without a pipeline, hands over the
+/// audio stream at `run-start`, and reports why the run ended.
 final class AssistServiceLiveRunTests: XCTestCase {
     private var previousServers: ServerManager!
     private var previousCachedApis: [Identifier<Server>: HomeAssistantAPI]!
@@ -46,15 +46,14 @@ final class AssistServiceLiveRunTests: XCTestCase {
         super.tearDown()
     }
 
-    /// A live pipeline has no speech-to-text engine, which stops an ordinary voice run.
+    /// A live run has no pipeline, so the service does not check the speech engines of one.
     func testLiveRunStartsWithoutAskingForThePipelines() throws {
         startLiveRun()
 
         let request = try XCTUnwrap(connection.pendingSubscriptions.last).request
-        XCTAssertEqual(request.type, .webSocket("assist_pipeline/run"))
-        XCTAssertEqual(request.data["live"] as? Bool, true)
-        XCTAssertEqual(request.data["pipeline"] as? String, "conversation.live_echo")
-        XCTAssertEqual(request.data["live_start_message"] as? String, "Hello")
+        XCTAssertEqual(request.type, .webSocket("assist_pipeline/live_session/run"))
+        XCTAssertEqual(request.data["entity_id"] as? String, "live_conversation.live_echo")
+        XCTAssertEqual(request.data["start_message"] as? String, "Hello")
         XCTAssertTrue(connection.pendingRequests.isEmpty)
         XCTAssertTrue(delegate.errors.isEmpty)
     }
@@ -126,11 +125,11 @@ final class AssistServiceLiveRunTests: XCTestCase {
         startLiveRun()
 
         try XCTUnwrap(connection.pendingSubscriptions.last).initiated(.failure(.external(.init(
-            code: "pipeline-not-found",
-            message: "Pipeline not found"
+            code: "live-conversation-entity-not-found",
+            message: "Live conversation entity not found: live_conversation.live_echo"
         ))))
 
-        XCTAssertEqual(delegate.errors.map(\.code), ["pipeline-not-found"])
+        XCTAssertEqual(delegate.errors.map(\.code), ["live-conversation-entity-not-found"])
         XCTAssertEqual(connection.cancelledSubscriptions.count, 1)
     }
 
@@ -150,7 +149,11 @@ final class AssistServiceLiveRunTests: XCTestCase {
     // MARK: - Helpers
 
     private func startLiveRun() {
-        sut.assist(source: .live(pipelineId: "conversation.live_echo", audioSampleRate: 16000, startMessage: "Hello"))
+        sut.assist(source: .live(
+            entityId: "live_conversation.live_echo",
+            audioSampleRate: 16000,
+            startMessage: "Hello"
+        ))
     }
 
     private func initiate() throws {
@@ -172,8 +175,9 @@ final class AssistServiceLiveRunTests: XCTestCase {
 
     private var runStart: HAData {
         event("run-start", [
-            "pipeline": "conversation.live_echo",
-            "runner_data": ["stt_binary_handler_id": 7, "timeout": 300],
+            "entity_id": "live_conversation.live_echo",
+            "conversation_id": "01M9YNHNAVFWFJGDGSJKE93C03",
+            "runner_data": ["stt_binary_handler_id": 7, "timeout": NSNull()],
             "live": true,
             "tts_output": [
                 "token": "token.wav",

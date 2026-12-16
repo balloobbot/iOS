@@ -3,6 +3,7 @@ import HAKit
 
 public enum AssistRequests {
     static var runCommand = "assist_pipeline/run"
+    static var liveSessionRunCommand = "assist_pipeline/live_session/run"
     public static func assistByVoiceTypedSubscription(
         preferredPipelineId: String?,
         audioSampleRate: Double,
@@ -57,32 +58,28 @@ public enum AssistRequests {
         return .init(request: .init(type: .webSocket(runCommand), data: data))
     }
 
-    /// A live run: the conversation agent of the pipeline hears the user and speaks all the time.
-    /// - Parameter startMessage: What the agent says first, or nil to let the user speak first.
+    /// A live run: the live conversation entity hears the user and speaks all the time.
+    /// - Parameter startMessage: What the entity says first, or nil to let the user speak first.
     public static func assistLiveTypedSubscription(
-        pipelineId: String?,
+        entityId: String,
         audioSampleRate: Double,
         startMessage: String?,
         hassDeviceId: String?
     ) -> HATypedSubscription<AssistResponse> {
+        // The server rejects keys that it does not know, such as the stages of a pipeline run.
         var data: [String: Any] = [
-            "start_stage": "stt",
-            "end_stage": "tts",
+            "entity_id": entityId,
             "input": [
                 "sample_rate": audioSampleRate,
             ],
-            "live": true,
         ]
-        if let pipelineId, !pipelineId.isEmpty {
-            data["pipeline"] = pipelineId
-        }
         if let startMessage {
-            data["live_start_message"] = startMessage
+            data["start_message"] = startMessage
         }
         if let hassDeviceId {
             data["device_id"] = hassDeviceId
         }
-        return .init(request: .init(type: .webSocket(runCommand), data: data))
+        return .init(request: .init(type: .webSocket(liveSessionRunCommand), data: data))
     }
 
     public static var fetchPipelinesTypedRequest: HATypedRequest<PipelineResponse> {

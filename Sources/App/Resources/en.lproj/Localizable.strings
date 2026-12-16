@@ -2088,10 +2088,9 @@ Importing replaces every category listed on this screen, including app settings.
 "settings.developer.export_log_files.title" = "Export log files";
 "settings.developer.footer" = "Don't use these if you don't know what you are doing!";
 "settings.developer.header" = "Developer";
-"settings.developer.live_call.failed" = "Could not get the pipelines of this server.";
-"settings.developer.live_call.no_pipelines" = "No pipeline of this server supports live calls.";
-"settings.developer.live_call.not_supported" = "This server does not support live calls.";
-"settings.developer.live_call.picker.title" = "Choose a pipeline";
+"settings.developer.live_call.failed" = "Could not get the live conversation entities of this server.";
+"settings.developer.live_call.no_entities" = "This server has no live conversation entity.";
+"settings.developer.live_call.picker.title" = "Choose a live conversation entity";
 "settings.developer.live_call.start_message" = "Hello, this is your home. You left the garage door open. Do you want me to close it?";
 "settings.developer.live_call.title" = "Start call";
 "settings.developer.live_call.use_system_call_ui" = "Use the system call screen";

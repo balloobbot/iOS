@@ -43,6 +43,7 @@ struct LiveCallStateMachineTests {
         }
 
         #expect(state(after: .hangUp) == .ended(.remoteHangUp))
+        #expect(state(after: .silence) == .ended(.remoteHangUp))
         #expect(state(after: .closed) == .ended(.localHangUp))
         for reason in [AssistRunEndReason.error, .unknown, nil] {
             guard case .ended(.failed) = state(after: reason) else {

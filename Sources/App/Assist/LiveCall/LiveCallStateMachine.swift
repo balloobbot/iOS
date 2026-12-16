@@ -39,7 +39,7 @@ struct LiveCallStateMachine {
 
     private static func endReason(for reason: AssistRunEndReason?) -> LiveCallEndReason {
         switch reason {
-        case .hangUp:
+        case .hangUp, .silence:
             return .remoteHangUp
         case .closed:
             return .localHangUp

@@ -6843,12 +6843,10 @@ public enum L10n {
         public static var title: String { return L10n.tr("Localizable", "settings.developer.export_log_files.title") }
       }
       public enum LiveCall {
-        /// Could not get the pipelines of this server.
+        /// Could not get the live conversation entities of this server.
         public static var failed: String { return L10n.tr("Localizable", "settings.developer.live_call.failed") }
-        /// No pipeline of this server supports live calls.
-        public static var noPipelines: String { return L10n.tr("Localizable", "settings.developer.live_call.no_pipelines") }
-        /// This server does not support live calls.
-        public static var notSupported: String { return L10n.tr("Localizable", "settings.developer.live_call.not_supported") }
+        /// This server has no live conversation entity.
+        public static var noEntities: String { return L10n.tr("Localizable", "settings.developer.live_call.no_entities") }
         /// Hello, this is your home. You left the garage door open. Do you want me to close it?
         public static var startMessage: String { return L10n.tr("Localizable", "settings.developer.live_call.start_message") }
         /// Start call
@@ -6856,7 +6854,7 @@ public enum L10n {
         /// Use the system call screen
         public static var useSystemCallUi: String { return L10n.tr("Localizable", "settings.developer.live_call.use_system_call_ui") }
         public enum Picker {
-          /// Choose a pipeline
+          /// Choose a live conversation entity
           public static var title: String { return L10n.tr("Localizable", "settings.developer.live_call.picker.title") }
         }
       }

@@ -58,7 +58,7 @@ final class LiveCallSession: AssistServiceDelegate {
         }
         assistService.delegate = self
         assistService.assist(source: .live(
-            pipelineId: request.pipelineId,
+            entityId: request.entityId,
             audioSampleRate: LiveCallAudioEngine.inputSampleRate,
             startMessage: request.startMessage
         ))

@@ -448,7 +448,7 @@ struct DebugView: View {
             carPlayDebugSection
 
             NavigationLink {
-                LiveCallPipelinePickerView()
+                LiveCallEntityPickerView()
             } label: {
                 linkContent(
                     image: .init(systemSymbol: .phoneArrowDownLeft),
