@@ -28,7 +28,7 @@ final class LiveCallSessionTests: XCTestCase {
 
     private func makeSession(startTimeout: TimeInterval = 60) -> LiveCallSession {
         let session = LiveCallSession(
-            request: LiveCallRequest(server: .fake(), entityId: "live_conversation.live_echo", startMessage: "Hello"),
+            request: LiveCallRequest(server: .fake(), entityId: "conversation.live_echo", startMessage: "Hello"),
             assistService: service,
             audioEngine: engine,
             startTimeout: startTimeout
@@ -43,7 +43,7 @@ final class LiveCallSessionTests: XCTestCase {
         XCTAssertTrue(engine.isRunning)
         XCTAssertEqual(
             service.assistSource,
-            .live(entityId: "live_conversation.live_echo", audioSampleRate: 16000, startMessage: "Hello")
+            .live(entityId: "conversation.live_echo", audioSampleRate: 16000, startMessage: "Hello")
         )
         XCTAssertTrue(events.isEmpty)
     }

@@ -14,7 +14,9 @@ struct LiveCallEntityPickerView: View {
     }
 
     private enum Constants {
-        static let domain = "live_conversation"
+        static let domain = "conversation"
+        /// `ConversationEntityFeature.LIVE`
+        static let liveFeature = 8
     }
 
     @State private var entities: [String: ServerEntities] = [:]
@@ -78,7 +80,7 @@ struct LiveCallEntityPickerView: View {
                 switch result {
                 case let .success(states):
                     entities[serverId] = .loaded(
-                        states.filter { $0.domain == Constants.domain }.sorted { $0.entityId < $1.entityId }
+                        states.filter(Self.isLive).sorted { $0.entityId < $1.entityId }
                     )
                 case let .failure(error):
                     Current.Log.error("Failed to fetch the states for the live conversation entities: \(error)")
@@ -86,6 +88,14 @@ struct LiveCallEntityPickerView: View {
                 }
             }
         }
+    }
+
+    private static func isLive(_ entity: HAEntity) -> Bool {
+        guard entity.domain == Constants.domain,
+              let features = (entity.attributes["supported_features"] as? NSNumber)?.intValue else {
+            return false
+        }
+        return features & Constants.liveFeature != 0
     }
 
     private func startCall(server: Server, entityId: String) {

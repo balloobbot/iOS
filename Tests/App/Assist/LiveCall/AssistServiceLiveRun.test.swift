@@ -52,7 +52,7 @@ final class AssistServiceLiveRunTests: XCTestCase {
 
         let request = try XCTUnwrap(connection.pendingSubscriptions.last).request
         XCTAssertEqual(request.type, .webSocket("assist_pipeline/live_session/run"))
-        XCTAssertEqual(request.data["entity_id"] as? String, "live_conversation.live_echo")
+        XCTAssertEqual(request.data["entity_id"] as? String, "conversation.live_echo")
         XCTAssertEqual(request.data["start_message"] as? String, "Hello")
         XCTAssertTrue(connection.pendingRequests.isEmpty)
         XCTAssertTrue(delegate.errors.isEmpty)
@@ -126,7 +126,7 @@ final class AssistServiceLiveRunTests: XCTestCase {
 
         try XCTUnwrap(connection.pendingSubscriptions.last).initiated(.failure(.external(.init(
             code: "live-conversation-entity-not-found",
-            message: "Live conversation entity not found: live_conversation.live_echo"
+            message: "Live conversation entity not found: conversation.live_echo"
         ))))
 
         XCTAssertEqual(delegate.errors.map(\.code), ["live-conversation-entity-not-found"])
@@ -150,7 +150,7 @@ final class AssistServiceLiveRunTests: XCTestCase {
 
     private func startLiveRun() {
         sut.assist(source: .live(
-            entityId: "live_conversation.live_echo",
+            entityId: "conversation.live_echo",
             audioSampleRate: 16000,
             startMessage: "Hello"
         ))
@@ -175,7 +175,7 @@ final class AssistServiceLiveRunTests: XCTestCase {
 
     private var runStart: HAData {
         event("run-start", [
-            "entity_id": "live_conversation.live_echo",
+            "entity_id": "conversation.live_echo",
             "conversation_id": "01M9YNHNAVFWFJGDGSJKE93C03",
             "runner_data": ["stt_binary_handler_id": 7, "timeout": NSNull()],
             "live": true,

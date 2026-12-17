@@ -15,7 +15,7 @@ struct AssistLiveRunModelTests {
 
     @Test func runStartOfALiveRunHasTheHandlerAndTheAudioStream() throws {
         let response = try response(type: "run-start", data: [
-            "entity_id": "live_conversation.google_ai_live",
+            "entity_id": "conversation.google_ai_live",
             "conversation_id": "01M9RSH34T49JBX54R2K6RBKB8",
             "runner_data": ["stt_binary_handler_id": 1, "timeout": NSNull()],
             "live": true,
@@ -86,14 +86,14 @@ struct AssistLiveRunModelTests {
 
     @Test func liveRunCommandNamesTheEntityAndTheStartMessage() throws {
         let request = AssistRequests.assistLiveTypedSubscription(
-            entityId: "live_conversation.google_ai_live",
+            entityId: "conversation.google_ai_live",
             audioSampleRate: 16000,
             startMessage: "Hello, this is your home.",
             hassDeviceId: nil
         ).request
 
         #expect(request.type == .webSocket("assist_pipeline/live_session/run"))
-        #expect(request.data["entity_id"] as? String == "live_conversation.google_ai_live")
+        #expect(request.data["entity_id"] as? String == "conversation.google_ai_live")
         #expect(request.data["start_message"] as? String == "Hello, this is your home.")
         #expect((request.data["input"] as? [String: Any])?["sample_rate"] as? Double == 16000)
         // The server rejects a command with a key that it does not know.
@@ -102,7 +102,7 @@ struct AssistLiveRunModelTests {
 
     @Test func liveRunCommandWithoutAStartMessageLeavesItOut() {
         let request = AssistRequests.assistLiveTypedSubscription(
-            entityId: "live_conversation.live_echo",
+            entityId: "conversation.live_echo",
             audioSampleRate: 16000,
             startMessage: nil,
             hassDeviceId: "device"
